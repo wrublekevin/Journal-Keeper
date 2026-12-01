@@ -6,6 +6,7 @@ import { formatShort, periodRange, type Period } from "@/lib/dates";
 import { loadSummary, storeSummary, type Summary } from "@/lib/journal";
 import { supabase } from "@/lib/supabase";
 import { ChevronLeft, ChevronRight } from "./icons";
+import { AiOff } from "./SearchView";
 
 const MIN_ENTRIES = 3;
 
@@ -21,13 +22,17 @@ export default function ThemesView({
   dek,
   entries,
   today,
+  aiEnabled,
   onOpen,
+  onSettings,
 }: {
   userId: string;
   dek: CryptoKey;
   entries: Record<string, string>;
   today: string;
+  aiEnabled: boolean;
   onOpen: (date: string) => void;
+  onSettings: () => void;
 }) {
   const [period, setPeriod] = useState<Period>("two");
   const [offset, setOffset] = useState(0);
@@ -70,6 +75,7 @@ export default function ThemesView({
     let cancelled = false;
     (async () => {
       setState({ kind: "loading" });
+      if (!aiEnabled) return;
       if (inRange.length < MIN_ENTRIES) {
         setState({ kind: "thin", count: inRange.length });
         return;
@@ -85,7 +91,7 @@ export default function ThemesView({
     };
     // Re-run when the period changes, not on every keystroke elsewhere.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [range.key, inRange.length]);
+  }, [range.key, inRange.length, aiEnabled]);
 
   const pick = (p: Period) => {
     setPeriod(p);
@@ -113,20 +119,21 @@ export default function ThemesView({
         </div>
       </div>
 
-      {state.kind === "loading" && <div className="label">Loading…</div>}
-      {state.kind === "working" && <div className="label">Reading your entries…</div>}
-      {state.kind === "thin" && (
+      {!aiEnabled && <AiOff onSettings={onSettings} />}
+      {aiEnabled && state.kind === "loading" && <div className="label">Loading…</div>}
+      {aiEnabled && state.kind === "working" && <div className="label">Reading your entries…</div>}
+      {aiEnabled && state.kind === "thin" && (
         <div className="section first"><div className="small muted" style={{ lineHeight: 1.8 }}>
           {state.count === 0 ? "No entries in this period yet." : `Only ${state.count} ${state.count === 1 ? "entry" : "entries"} so far.`} Themes start once there are {MIN_ENTRIES} or more.
         </div></div>
       )}
-      {state.kind === "error" && (
+      {aiEnabled && state.kind === "error" && (
         <div className="section first" style={{ alignItems: "flex-start" }}>
           <div className="error" role="alert">{state.message}</div>
           <button className="btn btn-sm" onClick={generate}>Try again</button>
         </div>
       )}
-      {state.kind === "ready" && <SummaryBody summary={state.summary} stale={state.stale} onRefresh={generate} onOpen={onOpen} />}
+      {aiEnabled && state.kind === "ready" && <SummaryBody summary={state.summary} stale={state.stale} onRefresh={generate} onOpen={onOpen} />}
 
       <div className="label" style={{ letterSpacing: "0.16em", borderTop: "1px solid var(--rule)", paddingTop: 16 }}>
         Themes only reflect what you wrote. No advice, no recommendations.

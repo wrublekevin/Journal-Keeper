@@ -42,7 +42,7 @@ export function SignUp({ onSubmit, onLogin }: { onSubmit: (email: string, pw: st
       <div className="field"><label htmlFor="su-email">Email</label><input id="su-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></div>
       <div className="field"><label htmlFor="su-pw">Password</label><input id="su-pw" type="password" autoComplete="new-password" required value={pw} onChange={(e) => setPw(e.target.value)} /></div>
       <div className="field"><label htmlFor="su-pw2">Confirm password</label><input id="su-pw2" type="password" autoComplete="new-password" required value={pw2} onChange={(e) => setPw2(e.target.value)} /></div>
-      <div className="note">Your password unlocks your journal. Your entries are encrypted before they leave this device — we can&apos;t read them, and we can&apos;t reset your password for you.</div>
+      <div className="note">Your password unlocks your journal. Your entries are encrypted before they leave this device — the person running this site can&apos;t read them, and can&apos;t reset your password for you. <a href="/privacy" target="_blank" rel="noopener" style={{ color: "var(--ink)" }}>How this works</a></div>
       {error && <div className="error" role="alert">{error}</div>}
       <button className="btn btn-solid btn-wide" disabled={busy}>{busy ? "Creating…" : "Create account"}</button>
       <button type="button" className="linkbtn" onClick={onLogin}>Already have an account? Log in</button>

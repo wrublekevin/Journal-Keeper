@@ -16,10 +16,12 @@ interface Props {
   onChangePassword: (current: string, next: string) => Promise<void>;
   onNewRecoveryKey: (current: string) => Promise<string>;
   onSignOut: () => void;
+  onDeleteAccount: (password: string) => Promise<void>;
 }
 
 export default function SettingsView(p: Props) {
-  const [open, setOpen] = useState<"password" | "recovery" | null>(null);
+  const [open, setOpen] = useState<"password" | "recovery" | "delete" | null>(null);
+  const [confirmText, setConfirmText] = useState("");
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [next2, setNext2] = useState("");
@@ -67,6 +69,18 @@ export default function SettingsView(p: Props) {
     }
   };
 
+  const submitDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (confirmText.trim().toUpperCase() !== "DELETE") return setMsg({ error: "Type DELETE to confirm." });
+    setBusy(true);
+    try {
+      await p.onDeleteAccount(current);
+    } catch (err) {
+      setBusy(false);
+      setMsg({ error: err instanceof Error ? err.message : "Couldn't delete the account." });
+    }
+  };
+
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, " ").replace("/", " / ");
 
   return (
@@ -85,6 +99,12 @@ export default function SettingsView(p: Props) {
       </div>
 
       <Toggle label="Night mode" help="White on black. Easier on the eyes late at night." on={p.settings.night} onFlip={() => toggle("night")} />
+      <Toggle
+        label="AI features"
+        help="Themes and Ask. When on, the entries a summary or question needs are decrypted on this device and sent to Claude for that one request, then discarded. When off, nothing you write ever leaves this device unencrypted."
+        on={p.settings.ai}
+        onFlip={() => toggle("ai")}
+      />
       <Toggle label="Focus mode" help="Everything but your words fades as you type. Scroll up to bring it back." on={p.settings.focus} onFlip={() => toggle("focus")} />
 
       <div className="setrow">
@@ -138,12 +158,36 @@ export default function SettingsView(p: Props) {
         <div className="small">{tz}</div>
       </div>
 
-      <div className="setrow" style={{ borderBottom: "1px solid var(--rule)" }}>
+      <div className="setrow">
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ fontSize: 13, letterSpacing: "0.14em" }}>Privacy</div>
+          <div className="help">What&apos;s encrypted, what isn&apos;t, and who can see what.</div>
+        </div>
+        <a className="btn btn-sm" href="/privacy" target="_blank" rel="noopener" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none", color: "var(--ink)", borderRadius: 6 }}>Read</a>
+      </div>
+
+      <div className="setrow">
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ fontSize: 13, letterSpacing: "0.14em" }}>Account</div>
           <div className="help"><span className="journal">{p.email}</span></div>
         </div>
         <button className="btn btn-sm" onClick={p.onSignOut}>Sign out</button>
+      </div>
+
+      <div className="setrow" style={{ borderBottom: "1px solid var(--rule)" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ fontSize: 13, letterSpacing: "0.14em" }}>Delete account</div>
+          <div className="help">Permanently erases your account and every entry, summary and saved exploration. Export first if you want a copy. This can&apos;t be undone.</div>
+        </div>
+        <button className="btn btn-sm" onClick={() => { reset(); setConfirmText(""); setMsg({}); setOpen(open === "delete" ? null : "delete"); }}>Delete</button>
+        {open === "delete" && (
+          <form className="inlineform" onSubmit={submitDelete}>
+            <div className="field"><label htmlFor="del-pw">Password</label><input id="del-pw" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} /></div>
+            <div className="field"><label htmlFor="del-confirm">Type DELETE to confirm</label><input id="del-confirm" autoComplete="off" required value={confirmText} onChange={(e) => setConfirmText(e.target.value)} /></div>
+            {msg.error && <div className="error" role="alert">{msg.error}</div>}
+            <button className="btn btn-solid" disabled={busy}>{busy ? "Deleting…" : "Delete everything"}</button>
+          </form>
+        )}
       </div>
     </main>
   );

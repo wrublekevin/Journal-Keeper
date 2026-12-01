@@ -82,3 +82,37 @@ grant select, insert, update          on public.user_keys to authenticated;
 grant select, insert, update, delete  on public.profiles  to authenticated;
 grant select, insert, update, delete  on public.entries   to authenticated;
 grant select, insert, update, delete  on public.summaries to authenticated;
+
+-- ---------- saved "Ask your journal" answers ----------
+create table if not exists public.explorations (
+  id          uuid primary key,
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  ciphertext  text not null check (length(ciphertext) < 500000),
+  iv          text not null,
+  created_at  timestamptz not null default now()
+);
+alter table public.explorations enable row level security;
+drop policy if exists "own explorations" on public.explorations;
+create policy "own explorations" on public.explorations for all to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+revoke all on public.explorations from anon;
+grant select, insert, delete on public.explorations to authenticated;
+
+-- ---------- delete my account ----------
+-- Lets a signed-in user delete themselves. Every table above cascades, so
+-- their keys, entries, summaries and explorations go with them.
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;

@@ -62,7 +62,7 @@ with sync_playwright() as p:
     expect(page.get_by_label(re.compile("Entry for"))).to_have_value(re.compile("finally called Dad"), timeout=15000)
 
     # 5. previous days via the arrow
-    for i, t in enumerate(["Long run with Sam this morning. Nine slow miles.", "Couldn't sleep, kept replaying the meeting at work."]):
+    for i, t in enumerate(["Long run with Sam this morning. Nine slow miles.", "Couldn't sleep, kept replaying the meeting at work. Read Seneca on the present moment before bed."]):
         page.get_by_role("button", name="Previous day").click()
         b = page.get_by_label(re.compile("Entry for"))
         b.click(); b.type(t, delay=2)
@@ -89,6 +89,19 @@ with sync_playwright() as p:
     expect(page.get_by_text("1 result")).to_be_visible()
     shot(page, "08-search")
 
+    # 7b. ask your journal
+    page.get_by_role("button", name="Ask", exact=True).first.click()
+    page.get_by_label("Ask your journal").fill("Are there connections between Seneca, Vonnegut and my creative work?")
+    page.locator("form").get_by_role("button", name="Ask").click()
+    expect(page.get_by_text("Seneca and making things")).to_be_visible(timeout=20000)
+    expect(page.get_by_text("invented line")).to_have_count(0)
+    expect(page.get_by_text("Read all 3 entries.", exact=False)).to_be_visible()
+    page.get_by_role("button", name="Save to explorations").click()
+    expect(page.get_by_role("button", name="Saved")).to_be_visible()
+    assert len(mock("/__tables")["explorations"]) == 1
+    assert "Seneca and making things" not in json.dumps(mock("/__tables")["explorations"]), "exploration stored in plaintext!"
+    shot(page, "08b-ask")
+
     # 8. themes (mock model) — the invented quote must be filtered out
     page.get_by_role("button", name="Open menu").click()
     page.get_by_role("button", name="themes").click()
@@ -105,6 +118,16 @@ with sync_playwright() as p:
     expect(page.locator("html.night")).to_have_count(1)
     shot(page, "10-settings-night")
     page.get_by_role("switch", name="Night mode").click()
+    # AI off: Ask must not call the server
+    page.get_by_role("switch", name="AI features").click()
+    calls_before = sum(1 for x in mock("/__log") if "<question>" in x)
+    page.get_by_role("button", name="Open menu").click()
+    page.get_by_role("button", name="search").click()
+    page.get_by_role("button", name="Ask", exact=True).first.click()
+    expect(page.get_by_text("AI features are off")).to_be_visible()
+    assert sum(1 for x in mock("/__log") if "<question>" in x) == calls_before
+    page.get_by_role("button", name="Open settings").click()
+    page.get_by_role("switch", name="AI features").click()
     page.get_by_role("button", name="Change").click()
     page.get_by_label("Current password").fill(PW)
     page.get_by_label("New password", exact=True).fill(PW2)
@@ -137,6 +160,20 @@ with sync_playwright() as p:
     m.get_by_role("button", name="Unlock").click()
     expect(m.get_by_label(re.compile("Entry for"))).to_have_value(re.compile("finally called Dad"), timeout=20000)
     m.screenshot(path=os.path.join(SHOTS, "12-phone.png"))
+
+    # 12. privacy page, then delete the account
+    m.goto(APP + "/privacy")
+    expect(m.get_by_text("What the site owner can see")).to_be_visible()
+    m.goto(APP)
+    m.get_by_role("button", name="Open menu").click()
+    m.get_by_role("button", name="Settings").click()
+    m.get_by_role("button", name="Delete", exact=True).click()
+    m.get_by_label("Password").fill(PW2)
+    m.get_by_label("Type DELETE to confirm").fill("delete")
+    m.get_by_role("button", name="Delete everything").click()
+    expect(m.get_by_role("heading", name="Create your account")).to_be_visible(timeout=20000)
+    t = mock("/__tables")
+    assert all(len(v) == 0 for v in t.values()), t
     browser.close()
 
 real = [e for e in errors if "favicon" not in e and "Download the React DevTools" not in e]

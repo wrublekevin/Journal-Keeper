@@ -50,6 +50,12 @@ Open the address → **Create account** → save the recovery key → start writ
 - Themes: when you open a summary, your browser decrypts that period's entries and sends them to Claude for that one request. Nothing is kept on the server; the result is encrypted before it's saved.
 - If you forget your password, your recovery key unlocks the journal. If you lose both, no one — including you as the admin — can read the entries.
 
+## Telling friends how their privacy works
+
+Point them to **/privacy** on your site (also linked from sign-up and Settings). It explains, in plain language, what's encrypted, what you as the owner can see (emails, which days they wrote, rough entry length, settings), how the AI features work, and how to turn AI off, export, or delete their account.
+
+For extra reassurance, make the GitHub repository public so anyone technical can read the code, and show friends the **Table Editor → entries** view in Supabase while they write: it's unreadable.
+
 ## Running it locally (optional)
 
 ```bash

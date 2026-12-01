@@ -9,9 +9,11 @@ export interface Settings {
   cutoffHour: number;
   night: boolean;
   focus: boolean;
+  /** Themes and Ask. When off, no journal text ever leaves the browser. */
+  ai: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { cutoffHour: 4, night: false, focus: true };
+export const DEFAULT_SETTINGS: Settings = { cutoffHour: 4, night: false, focus: true, ai: true };
 
 const entryContext = (userId: string, date: string) => `entry|${userId}|${date}`;
 const summaryContext = (userId: string, key: string) => `summary|${userId}|${key}`;
@@ -131,5 +133,64 @@ export async function storeSummary(
       { user_id: userId, period_key: periodKey, source_hash: sourceHash, ...sealed, created_at: new Date().toISOString() },
       { onConflict: "user_id,period_key" },
     );
+  if (error) throw error;
+}
+
+// ---------- saved "Ask" results ----------
+
+export interface AskResult {
+  question: string;
+  answer: string;
+  connections: { title: string; explanation: string; dates: string[] }[];
+  quotes: { text: string; date: string }[];
+  outsideKnowledge: string;
+  entryCount: number;
+  partial: boolean;
+}
+
+export interface Exploration {
+  id: string;
+  createdAt: string;
+  result: AskResult;
+}
+
+const explorationContext = (userId: string, id: string) => `exploration|${userId}|${id}`;
+
+export async function listExplorations(userId: string, key: CryptoKey): Promise<Exploration[]> {
+  const { data, error } = await supabase()
+    .from("explorations")
+    .select("id,ciphertext,iv,created_at")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  const out: Exploration[] = [];
+  for (const row of data ?? []) {
+    try {
+      const json = await openText(key, row, explorationContext(userId, row.id));
+      out.push({ id: row.id, createdAt: row.created_at, result: JSON.parse(json) as AskResult });
+    } catch {
+      /* skip anything that can't be decrypted */
+    }
+  }
+  return out;
+}
+
+export async function saveExploration(userId: string, key: CryptoKey, result: AskResult): Promise<Exploration> {
+  const id = crypto.randomUUID();
+  const createdAt = new Date().toISOString();
+  const sealed = await sealText(key, JSON.stringify(result), explorationContext(userId, id));
+  const { error } = await supabase().from("explorations").insert({ id, user_id: userId, created_at: createdAt, ...sealed });
+  if (error) throw error;
+  return { id, createdAt, result };
+}
+
+export async function deleteExploration(userId: string, id: string): Promise<void> {
+  const { error } = await supabase().from("explorations").delete().eq("user_id", userId).eq("id", id);
+  if (error) throw error;
+}
+
+/** Permanently deletes the account and every row that belongs to it. */
+export async function deleteAccount(): Promise<void> {
+  const { error } = await supabase().rpc("delete_my_account");
   if (error) throw error;
 }

@@ -308,6 +308,26 @@ export default function Home() {
     setPhase("login");
   };
 
+  const deleteAccount = async (password: string) => {
+    if (!user) return;
+    const bundle = await J.fetchKeyBundle(user.id);
+    if (!bundle) throw new Error("No journal found for this account.");
+    try {
+      await unlockWithPassword(bundle, password);
+    } catch {
+      throw new Error("Your password isn't right.");
+    }
+    for (const t of timers.current.values()) clearTimeout(t);
+    timers.current.clear();
+    await J.deleteAccount();
+    await clearDeviceKeys();
+    await supabase().auth.signOut().catch(() => {});
+    setUser(null);
+    setDek(null);
+    setEntries({});
+    setPhase("signup");
+  };
+
   const sortedEntries = () =>
     Object.keys(latest.current)
       .filter((d) => latest.current[d]?.trim())
@@ -389,8 +409,10 @@ export default function Home() {
         />
       )}
       {inApp && view === "calendar" && <CalendarView today={today} entries={entries} onOpen={setReader} />}
-      {inApp && view === "search" && <SearchView entries={entries} onOpen={setReader} />}
-      {inApp && view === "themes" && <ThemesView userId={user.id} dek={dek} entries={entries} today={today} onOpen={setReader} />}
+      {inApp && view === "search" && (
+        <SearchView userId={user.id} dek={dek} entries={entries} aiEnabled={settings.ai} onOpen={setReader} onSettings={() => go("settings")} />
+      )}
+      {inApp && view === "themes" && <ThemesView userId={user.id} dek={dek} entries={entries} today={today} aiEnabled={settings.ai} onOpen={setReader} onSettings={() => go("settings")} />}
       {inApp && view === "settings" && (
         <SettingsView
           email={user.email ?? ""}
@@ -401,6 +423,7 @@ export default function Home() {
           onChangePassword={changePassword}
           onNewRecoveryKey={newRecoveryKey}
           onSignOut={signOut}
+          onDeleteAccount={deleteAccount}
         />
       )}
 

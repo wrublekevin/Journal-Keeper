@@ -159,3 +159,16 @@ blockquote { margin: 0; font-size: 21px; line-height: 1.45; font-style: italic; 
   .nightdock { display: none; }
   .entry { padding: 18px; font-size: 18px; }
 }
+
+/* ---------- ask ---------- */
+.askbox { width: 100%; border: 1px solid var(--line); padding: 16px 18px; font-size: 18px; line-height: 1.5; resize: vertical; background: var(--paper); }
+.askbox:focus { outline: 1px solid var(--ink); outline-offset: 0; }
+.askbox::placeholder { text-transform: none; letter-spacing: 0; }
+
+/* ---------- privacy page ---------- */
+.doc { max-width: 680px; margin: 0 auto; padding: 32px 24px 80px; display: flex; flex-direction: column; gap: 28px; }
+.doc section { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--rule); padding-top: 20px; }
+.doc section:first-of-type { border-top-color: var(--ink); }
+.doc p, .doc li { text-transform: none; letter-spacing: 0.01em; font-size: 16px; line-height: 1.65; margin: 0; }
+.doc ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.doc a { color: var(--ink); }

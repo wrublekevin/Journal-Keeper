@@ -8,8 +8,8 @@ from urllib.parse import urlparse, parse_qs
 
 USERS = {}      # email -> {id, email, password}
 TOKENS = {}     # access token -> user id
-TABLES = {"user_keys": [], "profiles": [], "entries": [], "summaries": []}
-KEYS = {"user_keys": ["user_id"], "profiles": ["user_id"], "entries": ["user_id", "entry_date"], "summaries": ["user_id", "period_key"]}
+TABLES = {"user_keys": [], "profiles": [], "entries": [], "summaries": [], "explorations": []}
+KEYS = {"user_keys": ["user_id"], "profiles": ["user_id"], "entries": ["user_id", "entry_date"], "summaries": ["user_id", "period_key"], "explorations": ["id"]}
 LOG = []        # what the "server" received, to check nothing is plaintext
 
 def b64u(d): return base64.urlsafe_b64encode(json.dumps(d).encode()).rstrip(b"=").decode()
@@ -106,6 +106,12 @@ class H(BaseHTTPRequestHandler):
             content = b["messages"][0]["content"]
             dates = re.findall(r'<entry date="([\d-]+)">\n(.*?)\n</entry>', content, re.S)
             first = dates[0]
+            if "<question>" in content:
+                q = re.search(r"<question>(.*?)</question>", content, re.S).group(1)
+                hit = next(((d, t) for d, t in dates if "Seneca" in t), first)
+                ans = {"answer": "Yes. You tied Seneca to your writing practice twice.", "connections": [{"title": "Seneca and making things", "explanation": "You linked his idea of the present moment to sitting down to write.", "dates": [hit[0], "1999-01-01"]}],
+                       "quotes": [{"text": " ".join(hit[1].split()[:5]), "date": hit[0]}, {"text": "invented line", "date": hit[0]}], "outside_knowledge": "Used general knowledge of Stoicism to recognize the idea."}
+                return self.reply(200, {"id": "msg_test", "type": "message", "role": "assistant", "model": b["model"], "content": [{"type": "text", "text": json.dumps(ans)}], "stop_reason": "end_turn", "usage": {"input_tokens": 10, "output_tokens": 10}})
             words = " ".join(first[1].split()[:6])
             summary = {"threads": [{"title": "Settling in", "summary": "You wrote about getting used to new routines.", "dates": [d for d, _ in dates[:3]]}],
                        "quotes": [{"text": words, "date": first[0]}, {"text": "a line that was never written", "date": first[0]}],
@@ -113,6 +119,13 @@ class H(BaseHTTPRequestHandler):
             return self.reply(200, {"id": "msg_test", "type": "message", "role": "assistant", "model": b["model"],
                                     "content": [{"type": "text", "text": json.dumps(summary)}], "stop_reason": "end_turn",
                                     "usage": {"input_tokens": 10, "output_tokens": 10}})
+        # ---- rpc ----
+        if p == "/rest/v1/rpc/delete_my_account" and method == "POST":
+            uid = self.uid(); self.body()
+            if not uid: return self.reply(401, {"message": "JWT required"})
+            for t in TABLES: TABLES[t] = [r for r in TABLES[t] if r["user_id"] != uid]
+            for e in [e for e, u in USERS.items() if u["id"] == uid]: del USERS[e]
+            return self.reply(204)
         # ---- rest ----
         m = re.match(r"/rest/v1/(\w+)$", p)
         if m and m.group(1) in TABLES:
