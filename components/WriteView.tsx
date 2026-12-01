@@ -20,6 +20,11 @@ interface Props {
   onChange: (text: string) => void;
   onDate: (date: string) => void;
   onSubmit: () => void;
+  /** Called once the send-off animation finishes. */
+  onKeep: () => void;
+  /** The entry is put away: show the closed state instead of the text. */
+  closed: boolean;
+  onReopen: () => void;
   onToggleNight: () => void;
   onFadeChange: (opacity: number) => void;
 }
@@ -30,7 +35,7 @@ export default function WriteView(p: Props) {
   const [focused, setFocused] = useState(false);
   const [promptIdx, setPromptIdx] = useState(-1);
   const [otdOpen, setOtdOpen] = useState(false);
-  const [kept, setKept] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   const fade = p.focusMode ? Math.max(0, 1 - typed / FADE_KEYSTROKES) : 1;
   useEffect(() => p.onFadeChange(fade), [fade]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -48,7 +53,7 @@ export default function WriteView(p: Props) {
     setTyped(0);
     setPromptIdx(-1);
     setOtdOpen(false);
-    setKept(false);
+    setLeaving(false);
   }, [p.date]);
 
   // Scrolling up brings everything back.
@@ -77,9 +82,7 @@ export default function WriteView(p: Props) {
   const border = focused ? `rgba(17,17,17,${fade.toFixed(2)})` : typed > 0 && p.focusMode ? `rgba(207,207,207,${fade.toFixed(2)})` : "#cfcfcf";
   const ring = focused ? `0 0 0 1px rgba(17,17,17,${fade.toFixed(2)})` : "none";
 
-  const status = kept
-    ? "Entry kept · See you tomorrow"
-    : p.saveStatus === "saving"
+  const status = p.saveStatus === "saving"
       ? `${words} words · Saving…`
       : p.saveStatus === "error"
         ? `${words} words · Not saved — retrying`
@@ -106,7 +109,16 @@ export default function WriteView(p: Props) {
           </div>
         )}
 
-        {promptIdx >= 0 && (
+        {p.closed && (
+          <div className="kept">
+            <div className="label">Kept</div>
+            <p className="kept-line">{p.date === p.today ? "Tonight’s entry is saved and encrypted." : "This entry is closed."}</p>
+            <div className="label" style={{ letterSpacing: "0.14em" }}>{words} words</div>
+            <button className="btn" onClick={p.onReopen}>Open entry</button>
+          </div>
+        )}
+
+        {!p.closed && promptIdx >= 0 && (
           <div className="prompt">
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <div className="label">Prompt</div>
@@ -116,11 +128,13 @@ export default function WriteView(p: Props) {
           </div>
         )}
 
+        {!p.closed && (<>
         <label htmlFor="entry" className="sr-only">Entry for {formatLong(p.date)}</label>
         <textarea
           id="entry"
           ref={box}
-          className="entry journal"
+          className={`entry journal${leaving ? " leaving" : ""}`}
+          readOnly={leaving}
           autoFocus
           placeholder="Start writing…"
           value={p.text}
@@ -132,29 +146,36 @@ export default function WriteView(p: Props) {
           }}
           onChange={(e) => {
             p.onChange(e.target.value);
-            setKept(false);
             setTyped((t) => Math.min(60, t + 1));
           }}
         />
 
         <div className="bottombar">
-          <div className="bottombar-left fade" style={{ opacity: fade }}>
+          <div className="bottombar-left fade" style={{ opacity: leaving ? 0 : fade }}>
             <button className="btn" onClick={() => setPromptIdx(nextPrompt(promptIdx))}>Prompt</button>
             <div className="label" style={{ letterSpacing: "0.16em" }} aria-live="polite">{status}</div>
           </div>
           <button
             className="submit"
-            aria-label="Finish tonight's entry"
+            aria-label="Finish and put away this entry"
+            disabled={leaving}
             onClick={() => {
               p.onSubmit();
-              setKept(true);
-              setTyped(0);
               box.current?.blur();
+              setPromptIdx(-1);
+              setLeaving(true);
+              setTimeout(() => {
+                setLeaving(false);
+                setTyped(0);
+                window.scrollTo(0, 0);
+                p.onKeep();
+              }, 1000);
             }}
           >
             <ArrowRight />
           </button>
         </div>
+        </>)}
       </main>
 
       <div className="nightdock fade" style={{ opacity: fade }}>

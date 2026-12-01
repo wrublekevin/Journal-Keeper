@@ -147,6 +147,20 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Unlock").click()
     expect(page.get_by_label(re.compile("Entry for"))).to_have_value(re.compile("finally called Dad"), timeout=20000)
 
+    # 10b. put the entry away with the arrow; it stays closed after a reload
+    page.get_by_role("button", name="Finish and put away this entry").click()
+    expect(page.get_by_text("Tonight’s entry is saved and encrypted.")).to_be_visible(timeout=5000)
+    expect(page.get_by_label(re.compile("Entry for"))).to_have_count(0)
+    shot(page, "13-kept")
+    page.reload()
+    expect(page.get_by_role("button", name="Open entry")).to_be_visible(timeout=15000)
+    expect(page.get_by_text("finally called Dad")).to_have_count(0)
+    page.get_by_role("button", name="Open entry").click()
+    expect(page.get_by_label(re.compile("Entry for"))).to_have_value(re.compile("finally called Dad"))
+    page.get_by_role("button", name="Previous day").click()
+    expect(page.get_by_role("button", name="Open entry")).to_be_visible()  # past entries start closed too
+    page.get_by_role("button", name="Next day").click()
+
     # 11. sign out and back in from a fresh browser
     page.get_by_role("button", name="Open menu").click()
     page.get_by_role("button", name="Settings").click()

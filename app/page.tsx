@@ -29,6 +29,24 @@ type View = "write" | "calendar" | "search" | "themes" | "settings";
 
 const SAVE_DELAY_MS = 1200;
 
+// Which days have been "put away" with the → button, remembered on this device
+// so a finished entry never sits open on the screen after a reload.
+const closedKey = (userId: string) => `jk:closed:${userId}`;
+function loadClosed(userId: string): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(closedKey(userId)) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+function storeClosed(userId: string, dates: Set<string>) {
+  try {
+    localStorage.setItem(closedKey(userId), JSON.stringify([...dates].sort().slice(-120)));
+  } catch {
+    /* private mode: fine, it just won't persist */
+  }
+}
+
 function friendly(e: unknown): Error {
   const m = e instanceof Error ? e.message : String(e);
   if (/invalid login credentials/i.test(m)) return new Error("That email and password don't match.");
@@ -55,6 +73,8 @@ export default function Home() {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [fade, setFade] = useState(1);
   const [now, setNow] = useState(() => new Date());
+  const [closedDates, setClosedDates] = useState<Set<string>>(new Set());
+  const [opened, setOpened] = useState<Set<string>>(new Set());
 
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const latest = useRef(entries);
@@ -81,6 +101,8 @@ export default function Home() {
     setDek(key);
     setSettings(s);
     setEntries(e);
+    setClosedDates(loadClosed(u.id));
+    setOpened(new Set());
     setWriteDate(null);
     setView("write");
     setPhase("app");
@@ -256,6 +278,8 @@ export default function Home() {
 
   const onType = (text: string) => {
     const date = activeDate;
+    // A day you're writing in stays open until you put it away.
+    setOpened((o) => (o.has(date) ? o : new Set(o).add(date)));
     setEntries((e) => ({ ...e, [date]: text }));
     latest.current = { ...latest.current, [date]: text };
     const t = timers.current.get(date);
@@ -293,6 +317,7 @@ export default function Home() {
     await clearDeviceKeys();
     setDek(null);
     setEntries({});
+    setOpened(new Set());
     setMenuOpen(false);
     setReader(null);
     setPhase("unlock");
@@ -371,7 +396,21 @@ export default function Home() {
     if (v === "write") setWriteDate(null);
     window.scrollTo(0, 0);
   };
-  const chrome = view === "write" ? fade : 1;
+  const hasText = Boolean(entries[activeDate]?.trim());
+  const isClosed = hasText && !opened.has(activeDate) && (activeDate !== today || closedDates.has(activeDate));
+  const chrome = view === "write" && !isClosed ? fade : 1;
+  const keep = (date: string) => {
+    if (!user) return;
+    const next = new Set(closedDates).add(date);
+    setClosedDates(next);
+    storeClosed(user.id, next);
+    setOpened((o) => {
+      const n = new Set(o);
+      n.delete(date);
+      return n;
+    });
+    setFade(1);
+  };
 
   return (
     <>
@@ -404,6 +443,9 @@ export default function Home() {
           onChange={onType}
           onDate={(d) => { flushAll(); setWriteDate(d === today ? null : d); }}
           onSubmit={() => saveNow(activeDate)}
+          onKeep={() => keep(activeDate)}
+          closed={isClosed}
+          onReopen={() => setOpened((o) => new Set(o).add(activeDate))}
           onToggleNight={() => updateSettings({ ...settings, night: !settings.night })}
           onFadeChange={setFade}
         />
@@ -434,7 +476,7 @@ export default function Home() {
           today={today}
           onDate={setReader}
           onClose={() => setReader(null)}
-          onEdit={(d) => { setReader(null); setView("write"); setWriteDate(d === today ? null : d); }}
+          onEdit={(d) => { setReader(null); setOpened((o) => new Set(o).add(d)); setView("write"); setWriteDate(d === today ? null : d); }}
         />
       )}
 
