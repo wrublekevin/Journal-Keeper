@@ -190,3 +190,4 @@ blockquote { margin: 0; font-size: 21px; line-height: 1.45; font-style: italic; 
   .entry.leaving { transition: opacity 400ms ease; transform: none; }
   .kept { animation: none; }
 }
+.dot.before { background: #f3f3f3; }

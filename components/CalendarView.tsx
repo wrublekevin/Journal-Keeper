@@ -19,6 +19,11 @@ export function CalendarView({
     return Math.min(thisYear, ...years);
   }, [entries, thisYear]);
   const [year, setYear] = useState(thisYear);
+  // The first day with writing. Days before it aren't "skipped" — the journal didn't exist yet.
+  const startDate = useMemo(
+    () => Object.keys(entries).filter((d) => entries[d]?.trim()).sort()[0] ?? today,
+    [entries, today],
+  );
 
   let written = 0;
   let soFar = 0;
@@ -29,10 +34,12 @@ export function CalendarView({
       const isToday = iso === today;
       const future = iso > today;
       const has = Boolean(entries[iso]?.trim());
-      if (!future) soFar++;
+      const before = !has && !isToday && iso < startDate;
+      if (!future && !before) soFar++;
       if (has) written++;
-      const kind = isToday ? "today keep-color" : future ? "ahead" : has ? "written" : "skipped";
-      days.push({ iso, d, kind, future, has, isToday });
+      const kind = isToday ? "today keep-color" : future ? "ahead" : has ? "written" : before ? "before" : "skipped";
+      const tip = isToday ? "Today" : future ? "" : has ? "Entry written" : before ? "Before you started journaling" : "No entry";
+      days.push({ iso, d, kind, future, has, isToday, tip });
     }
     return { label, days };
   });
@@ -57,7 +64,8 @@ export function CalendarView({
                   key={day.iso}
                   className="dotbtn"
                   disabled={day.future}
-                  aria-label={`${formatLong(day.iso)}${day.isToday ? ", today" : day.has ? ", entry written" : day.future ? "" : ", no entry"}`}
+                  title={day.tip ? `${formatLong(day.iso)} · ${day.tip}` : undefined}
+                  aria-label={`${formatLong(day.iso)}${day.tip ? `, ${day.tip.toLowerCase()}` : ""}`}
                   onClick={() => onOpen(day.iso)}
                 >
                   <span className={`dot ${day.kind}`} />
@@ -70,6 +78,7 @@ export function CalendarView({
       <div className="legend">
         <span><span className="dot written" />Written</span>
         <span><span className="dot skipped" />Skipped</span>
+        <span><span className="dot before" />Before you started</span>
         <span><span className="dot today keep-color" />Today</span>
         <span><span className="dot ahead" />Still ahead</span>
         <span>Click a dot to read that day</span>
