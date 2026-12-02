@@ -86,7 +86,7 @@ export default function AskPanel({
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask(e);
           }}
-          placeholder="Ask your journal — e.g. are there connections between Seneca, Vonnegut and my creative work?"
+          placeholder="Ask your journal about a connection, a theme, or a pattern over time…"
         />
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <div className="label" style={{ letterSpacing: "0.16em" }}>Reads across your {count} {count === 1 ? "entry" : "entries"}</div>
