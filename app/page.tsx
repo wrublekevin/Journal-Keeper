@@ -12,7 +12,7 @@ import {
   unlockWithPassword,
   unlockWithRecoveryKey,
 } from "@/lib/crypto";
-import { entryDateFor, formatLong } from "@/lib/dates";
+import { addDays, entryDateFor, formatLong } from "@/lib/dates";
 import * as J from "@/lib/journal";
 import { clearDeviceKeys, loadDeviceKey, saveDeviceKey } from "@/lib/keystore";
 import { isConfigured, supabase } from "@/lib/supabase";
@@ -74,6 +74,9 @@ export default function Home() {
   const [fade, setFade] = useState(1);
   const [now, setNow] = useState(() => new Date());
   const [closedDates, setClosedDates] = useState<Set<string>>(new Set());
+  const [reflections, setReflections] = useState<Record<string, J.Reflection>>({});
+  const [followup, setFollowup] = useState<{ date: string; question: string } | null>(null);
+  const [landed, setLanded] = useState(false);
   const [opened, setOpened] = useState<Set<string>>(new Set());
 
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -108,6 +111,12 @@ export default function Home() {
   // ---------- opening the journal ----------
   const openJournal = useCallback(async (u: User, key: CryptoKey) => {
     const [s, e] = await Promise.all([J.fetchSettings(u.id), J.loadEntries(u.id, key)]);
+    const day = entryDateFor(new Date(), s.cutoffHour);
+    const [refl, fu] = s.ai
+      ? await Promise.all([J.loadReflections(u.id, key).catch(() => ({})), J.loadFollowup(u.id, key, day).catch(() => null)])
+      : [{}, null];
+    setReflections(refl);
+    setFollowup(fu ? { date: day, question: fu } : null);
     setUser(u);
     setDek(key);
     setSettings(s);
@@ -410,8 +419,40 @@ export default function Home() {
   const hasText = Boolean(entries[activeDate]?.trim());
   const isClosed = hasText && !opened.has(activeDate) && (activeDate !== today || closedDates.has(activeDate));
   const chrome = view === "write" && !isClosed ? fade : 1;
+  // When an entry is put away: a one-line gist for the calendar, the names
+  // mentioned, and a follow-up question for tomorrow. Runs in the background.
+  const reflectOn = async (date: string) => {
+    if (!user || !dek || !settings.ai) return;
+    const text = latest.current[date];
+    if (!text?.trim()) return;
+    try {
+      const { data } = await supabase().auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+      const recent = Object.keys(reflections)
+        .filter((d) => d < date)
+        .sort()
+        .slice(-5)
+        .map((d) => ({ date: d, gist: reflections[d].gist }));
+      const res = await fetch("/api/reflect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ date, text, recent }),
+      });
+      if (!res.ok) return;
+      const { reflection } = (await res.json()) as { reflection: { gist: string; people: string[]; followup: string } };
+      const next = addDays(date, 1);
+      await J.storeReflection(user.id, dek, date, { gist: reflection.gist, people: reflection.people }, reflection.followup ? { date: next, question: reflection.followup } : null);
+      setReflections((r) => ({ ...r, [date]: { gist: reflection.gist, people: reflection.people } }));
+    } catch {
+      /* the gist is a nicety; never get in the way */
+    }
+  };
+
   const keep = (date: string) => {
     if (!user) return;
+    setLanded(true);
+    setTimeout(() => setLanded(false), 1800);
     const next = new Set(closedDates).add(date);
     setClosedDates(next);
     storeClosed(user.id, next);
@@ -427,7 +468,12 @@ export default function Home() {
     <>
       <div className="topbar">
         <div style={{ width: 44, height: 44 }}>
-          {inApp && <button className="iconbtn" aria-label="Open menu" onClick={() => setMenuOpen(true)}><MenuIcon /></button>}
+          {inApp && (
+            <button className={`iconbtn menubtn${landed ? " landed" : ""}`} aria-label="Open menu" onClick={() => setMenuOpen(true)}>
+              <MenuIcon />
+              <span className="landing-dot keep-color" aria-hidden="true" />
+            </button>
+          )}
         </div>
         <div className="wordmark fade" style={{ opacity: chrome }}>Journal Keeper</div>
         <div className="spacer44 fade" style={{ opacity: chrome }} title="End-to-end encrypted"><LockIcon color="#6b6b6b" /></div>
@@ -453,7 +499,11 @@ export default function Home() {
           night={night}
           onChange={onType}
           onDate={(d) => { flushAll(); setWriteDate(d === today ? null : d); }}
-          onSubmit={() => saveNow(activeDate)}
+          onSubmit={() => {
+            const d = activeDate;
+            saveNow(d).then(() => reflectOn(d));
+          }}
+          followup={followup && followup.date === activeDate && activeDate === today ? followup.question : null}
           onKeep={() => keep(activeDate)}
           closed={isClosed}
           onReopen={() => setOpened((o) => new Set(o).add(activeDate))}
@@ -461,7 +511,7 @@ export default function Home() {
           onFadeChange={setFade}
         />
       )}
-      {inApp && view === "calendar" && <CalendarView today={today} entries={entries} onOpen={setReader} />}
+      {inApp && view === "calendar" && <CalendarView today={today} entries={entries} reflections={reflections} onOpen={setReader} />}
       {inApp && view === "search" && (
         <SearchView userId={user.id} dek={dek} entries={entries} aiEnabled={settings.ai} onOpen={setReader} onSettings={() => go("settings")} />
       )}

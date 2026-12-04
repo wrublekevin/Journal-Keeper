@@ -1,18 +1,32 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MONTHS_SHORT, daysInMonth, formatLong, toISODate } from "@/lib/dates";
 import { ChevronLeft, ChevronRight, CloseIcon } from "./icons";
 
 export function CalendarView({
   today,
   entries,
+  reflections,
   onOpen,
 }: {
   today: string;
   entries: Record<string, string>;
+  reflections: Record<string, { gist: string }>;
   onOpen: (date: string) => void;
 }) {
+  // The year draws itself in, month by month, the first time it's opened each day.
+  const [drawing, setDrawing] = useState(false);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("jk:drawn") !== today) {
+        setDrawing(true);
+        localStorage.setItem("jk:drawn", today);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [today]);
   const thisYear = Number(today.slice(0, 4));
   const firstYear = useMemo(() => {
     const years = Object.keys(entries).map((d) => Number(d.slice(0, 4)));
@@ -38,7 +52,8 @@ export function CalendarView({
       if (!future && !before) soFar++;
       if (has) written++;
       const kind = isToday ? "today keep-color" : future ? "ahead" : has ? "written" : before ? "before" : "skipped";
-      const tip = isToday ? "Today" : future ? "" : has ? "Entry written" : before ? "Before you started journaling" : "No entry";
+      const gist = reflections[iso]?.gist;
+      const tip = isToday ? (gist ? `Today · ${gist}` : "Today") : future ? "" : has ? gist || "Entry written" : before ? "Before you started journaling" : "No entry";
       days.push({ iso, d, kind, future, has, isToday, tip });
     }
     return { label, days };
@@ -54,9 +69,9 @@ export function CalendarView({
         </div>
         <div className="label" style={{ letterSpacing: "0.16em" }}>{written} of {soFar} days written</div>
       </div>
-      <div className="months">
-        {months.map((mo) => (
-          <div className="month" key={mo.label}>
+      <div className={`months${drawing ? " drawing" : ""}`}>
+        {months.map((mo, mi) => (
+          <div className="month" key={mo.label} style={{ ["--m" as string]: mi }}>
             <div className="month-label">{mo.label}</div>
             <div className="dots">
               {mo.days.map((day) => (

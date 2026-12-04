@@ -200,3 +200,62 @@ export async function deleteAccount(): Promise<void> {
   const { error } = await supabase().rpc("delete_my_account");
   if (error) throw error;
 }
+
+// ---------- per-entry reflections (gist, people, tomorrow's follow-up) ----------
+// Stored encrypted in the summaries table under keys like "gist:2026-12-03"
+// and "followup:2026-12-04", so no database change is needed.
+
+export interface Reflection {
+  gist: string;
+  people: string[];
+}
+
+export async function loadReflections(userId: string, key: CryptoKey): Promise<Record<string, Reflection>> {
+  const { data, error } = await supabase()
+    .from("summaries")
+    .select("period_key,ciphertext,iv")
+    .eq("user_id", userId)
+    .like("period_key", "gist:%");
+  if (error) throw error;
+  const out: Record<string, Reflection> = {};
+  for (const row of data ?? []) {
+    try {
+      out[row.period_key.slice(5)] = JSON.parse(await openText(key, row, summaryContext(userId, row.period_key))) as Reflection;
+    } catch {
+      /* skip */
+    }
+  }
+  return out;
+}
+
+export async function loadFollowup(userId: string, key: CryptoKey, date: string): Promise<string | null> {
+  const periodKey = `followup:${date}`;
+  const { data, error } = await supabase()
+    .from("summaries")
+    .select("ciphertext,iv")
+    .eq("user_id", userId)
+    .eq("period_key", periodKey)
+    .maybeSingle();
+  if (error || !data) return null;
+  try {
+    return (JSON.parse(await openText(key, data, summaryContext(userId, periodKey))) as { question: string }).question || null;
+  } catch {
+    return null;
+  }
+}
+
+async function storeSealed(userId: string, key: CryptoKey, periodKey: string, value: unknown) {
+  const sealed = await sealText(key, JSON.stringify(value), summaryContext(userId, periodKey));
+  const { error } = await supabase()
+    .from("summaries")
+    .upsert(
+      { user_id: userId, period_key: periodKey, source_hash: "-", ...sealed, created_at: new Date().toISOString() },
+      { onConflict: "user_id,period_key" },
+    );
+  if (error) throw error;
+}
+
+export async function storeReflection(userId: string, key: CryptoKey, date: string, r: Reflection, followup: { date: string; question: string } | null) {
+  await storeSealed(userId, key, `gist:${date}`, r);
+  if (followup?.question) await storeSealed(userId, key, `followup:${followup.date}`, { question: followup.question, from: date });
+}

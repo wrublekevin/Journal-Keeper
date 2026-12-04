@@ -167,6 +167,19 @@ with sync_playwright() as p:
     expect(page.get_by_role("button", name="Open entry")).to_be_visible()  # past entries start closed too
     page.get_by_role("button", name="Next day").click()
 
+    # 10c. putting away also wrote a gist + tomorrow's follow-up (encrypted)
+    page.wait_for_timeout(1500)
+    keys = [r["period_key"] for r in mock("/__tables")["summaries"]]
+    assert any(k.startswith("gist:") for k in keys), keys
+    assert any(k.startswith("followup:") for k in keys), keys
+    assert "Mock gist" not in json.dumps(mock("/__tables")["summaries"]), "gist stored in plaintext!"
+    page.get_by_role("button", name="Open menu").click()
+    page.get_by_role("button", name="calendar").click()
+    expect(page.locator('button.dotbtn[title*="Mock gist"]')).to_have_count(1)
+    shot(page, "14-calendar-gist")
+    page.get_by_role("button", name="Open menu").click()
+    page.get_by_role("button", name="Today", exact=True).click()
+
     # 11. sign out and back in from a fresh browser
     page.get_by_role("button", name="Open menu").click()
     page.get_by_role("button", name="Settings").click()

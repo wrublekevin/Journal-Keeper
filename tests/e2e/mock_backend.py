@@ -31,12 +31,15 @@ def apply_filters(rows, qs):
     for k, vals in qs.items():
         if k in ("select", "order", "limit", "offset", "on_conflict", "columns"): continue
         for v in vals:
-            m = re.match(r"(eq|gte|lte)\.(.*)", v)
+            m = re.match(r"(eq|gte|lte|like)\.(.*)", v)
             if not m: continue
             op, val = m.groups()
             if op == "eq": out = [r for r in out if str(r.get(k)) == val]
             if op == "gte": out = [r for r in out if str(r.get(k)) >= val]
             if op == "lte": out = [r for r in out if str(r.get(k)) <= val]
+            if op == "like":
+                rx = "^" + re.escape(val).replace("%", ".*").replace("\\*", ".*") + "$"
+                out = [r for r in out if re.match(rx, str(r.get(k)))]
     return out
 
 class H(BaseHTTPRequestHandler):
@@ -104,6 +107,9 @@ class H(BaseHTTPRequestHandler):
         if p == "/v1/messages" and method == "POST":
             b = self.body()
             content = b["messages"][0]["content"]
+            if "three small things" in str(b.get("system", "")):
+                refl = {"gist": "Mock gist: called Dad about the house.", "people": ["Dad", "Nobody Real"], "followup": "What did Dad say about the house?"}
+                return self.reply(200, {"id": "msg_test", "type": "message", "role": "assistant", "model": b["model"], "content": [{"type": "text", "text": json.dumps(refl)}], "stop_reason": "end_turn", "usage": {"input_tokens": 10, "output_tokens": 10}})
             dates = re.findall(r'<entry date="([\d-]+)">\n(.*?)\n</entry>', content, re.S)
             first = dates[0]
             if "<question>" in content:

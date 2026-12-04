@@ -199,3 +199,25 @@ blockquote { margin: 0; font-size: 21px; line-height: 1.45; font-style: italic; 
   .kept { animation: none; }
 }
 .dot.before { background: #f3f3f3; }
+
+/* ---------- an entry landing in the calendar ---------- */
+.menubtn { position: relative; }
+.landing-dot { position: absolute; top: 9px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); opacity: 0; transform: scale(0); pointer-events: none; }
+.menubtn.landed .landing-dot { animation: land 1.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.menubtn.landed svg { animation: nudge 600ms ease 120ms both; }
+@keyframes land {
+  0% { opacity: 0; transform: scale(0); }
+  18% { opacity: 1; transform: scale(1.5); }
+  32% { transform: scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes nudge { 0% { transform: none; } 40% { transform: translateY(2px); } 100% { transform: none; } }
+
+/* ---------- the year drawing itself in ---------- */
+.months.drawing .dot { animation: dot-in 420ms ease both; animation-delay: calc(var(--m) * 55ms + 80ms); }
+@keyframes dot-in { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .menubtn.landed .landing-dot, .menubtn.landed svg, .months.drawing .dot { animation: none; }
+}

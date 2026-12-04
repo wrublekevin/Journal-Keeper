@@ -25,6 +25,8 @@ interface Props {
   /** The entry is put away: show the closed state instead of the text. */
   closed: boolean;
   onReopen: () => void;
+  /** Tomorrow's question, written when the last entry was put away. */
+  followup?: string | null;
   onToggleNight: () => void;
   onFadeChange: (opacity: number) => void;
 }
@@ -151,7 +153,7 @@ export default function WriteView(p: Props) {
           className={`entry journal${leaving ? " leaving" : ""}`}
           readOnly={leaving}
           autoFocus
-          placeholder={promptIdx >= 0 ? "Start writing…" : PROMPTS[promptForDate(p.date)]}
+          placeholder={promptIdx >= 0 ? "Start writing…" : p.followup || PROMPTS[promptForDate(p.date)]}
           value={p.text}
           style={{ borderColor: border, boxShadow: ring }}
           onFocus={() => setFocused(true)}
@@ -176,6 +178,7 @@ export default function WriteView(p: Props) {
             disabled={leaving}
             onClick={() => {
               p.onSubmit();
+              navigator.vibrate?.(12); // a light tap on phones that support it
               box.current?.blur();
               setPromptIdx(-1);
               setLeaving(true);
