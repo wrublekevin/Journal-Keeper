@@ -49,7 +49,15 @@ mark { background: var(--ink); color: var(--paper); padding: 0 2px; border-radiu
 .note { font-size: 12px; line-height: 1.7; color: #555; border-left: 1px solid var(--ink); padding-left: 14px; }
 
 /* ---------- top bar & menu ---------- */
-.topbar { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; position: relative; z-index: 6; }
+/* The bar stays put while you scroll; its white-to-clear gradient makes
+   writing dissolve as it passes under the top of the screen. */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 20px 24px 44px; margin-bottom: -24px;
+  position: sticky; top: 0; z-index: 6; pointer-events: none;
+  background: linear-gradient(to bottom, var(--paper) 0%, var(--paper) 52%, rgba(255, 255, 255, 0) 100%);
+}
+.topbar > * { pointer-events: auto; }
 .wordmark { font-family: "D-DIN Exp", "D-DIN", sans-serif; font-size: 12px; letter-spacing: 0.24em; }
 .iconbtn { width: 44px; height: 44px; border: none; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; }
 .spacer44 { width: 44px; height: 44px; display: flex; align-items: center; justify-content: flex-end; }
@@ -95,7 +103,7 @@ mark { background: var(--ink); color: var(--paper); padding: 0 2px; border-radiu
 .arrow:disabled { opacity: 0.25; }
 .otd { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .otd-box { width: 100%; border: 1px solid var(--rule); border-radius: 8px; padding: 18px 22px; display: flex; flex-direction: column; gap: 8px; }
-.prompt { position: sticky; top: 0; z-index: 3; background: var(--paper); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--rule); padding: 14px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.prompt { position: sticky; top: 72px; z-index: 3; background: var(--paper); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--rule); padding: 14px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .entry {
   width: 100%; min-height: 360px; border: 1px solid var(--line); resize: none; overflow: hidden;
   font-size: 20px; line-height: 1.65; letter-spacing: 0; text-transform: none; background: transparent;

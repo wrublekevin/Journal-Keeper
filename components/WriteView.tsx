@@ -41,11 +41,26 @@ export default function WriteView(p: Props) {
   useEffect(() => p.onFadeChange(fade), [fade]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Grow the box with the writing instead of scrolling inside it.
+  // Measuring means briefly collapsing the box, which makes some browsers
+  // (Safari especially) snap the page toward the top. Hold the page height
+  // and scroll position steady while measuring, then keep the line being
+  // typed above the bottom bar.
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
+    const holder = el.parentElement as HTMLElement | null;
+    const y = window.scrollY;
+    if (holder) holder.style.minHeight = `${holder.offsetHeight}px`;
     el.style.height = "auto";
     el.style.height = `${Math.max(360, el.scrollHeight + 2)}px`;
+    if (holder) holder.style.minHeight = "";
+    if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+
+    if (document.activeElement === el && el.selectionEnd >= el.value.length - 1) {
+      const limit = window.innerHeight - 120; // space taken by the bottom bar
+      const bottom = el.getBoundingClientRect().bottom;
+      if (bottom > limit) window.scrollBy(0, bottom - limit);
+    }
   }, [p.text, p.date]);
 
   // Reset per-day state when moving between days.
