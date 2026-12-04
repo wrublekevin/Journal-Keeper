@@ -39,6 +39,7 @@ with sync_playwright() as p:
     # 2. write, autosave, check only ciphertext reached the server
     box = page.get_by_label(re.compile("Entry for"))
     expect(box).to_be_focused(timeout=15000)
+    assert box.get_attribute("placeholder").endswith("?"), "tonight's prompt should fill the empty box"
     box.type(SECRET_LINE + ". It went better than I thought.", delay=5)
     page.wait_for_timeout(2500)
     expect(page.get_by_text(re.compile("Autosaved · Encrypted"))).to_be_visible()
@@ -114,10 +115,15 @@ with sync_playwright() as p:
     # 9. settings: night mode, then change password
     page.get_by_role("button", name="Open menu").click()
     page.get_by_role("button", name="Settings").click()
-    page.get_by_role("switch", name="Night mode").click()
+    page.get_by_role("group", name="Night mode").get_by_role("button", name="on").click()
     expect(page.locator("html.night")).to_have_count(1)
     shot(page, "10-settings-night")
-    page.get_by_role("switch", name="Night mode").click()
+    page.get_by_role("group", name="Night mode").get_by_role("button", name="auto").click()
+    expect(page.locator("html.night")).to_have_count(0)
+    page.emulate_media(color_scheme="dark")
+    expect(page.locator("html.night")).to_have_count(1)
+    page.emulate_media(color_scheme="light")
+    expect(page.locator("html.night")).to_have_count(0)
     # AI off: Ask must not call the server
     page.get_by_role("switch", name="AI features").click()
     calls_before = sum(1 for x in mock("/__log") if "<question>" in x)

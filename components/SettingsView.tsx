@@ -98,7 +98,17 @@ export default function SettingsView(p: Props) {
         </select>
       </div>
 
-      <Toggle label="Night mode" help="White on black. Easier on the eyes late at night." on={p.settings.night} onFlip={() => toggle("night")} />
+      <div className="setrow">
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ fontSize: 13, letterSpacing: "0.14em" }}>Night mode</div>
+          <div className="help">White on black. Auto follows your device&apos;s light or dark setting.</div>
+        </div>
+        <div className="periods" role="group" aria-label="Night mode">
+          {(["auto", "on", "off"] as const).map((t) => (
+            <button key={t} className="pill" aria-pressed={p.settings.theme === t} onClick={() => p.onSettings({ ...p.settings, theme: t })}>{t}</button>
+          ))}
+        </div>
+      </div>
       <Toggle
         label="AI features"
         help="Themes and Ask. When on, the entries a summary or question needs are decrypted on this device and sent to Claude for that one request, then discarded. When off, nothing you write ever leaves this device unencrypted."

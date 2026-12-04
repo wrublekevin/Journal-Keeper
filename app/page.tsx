@@ -81,6 +81,17 @@ export default function Home() {
   latest.current = entries;
 
   const today = entryDateFor(now, settings.cutoffHour);
+
+  // Night mode: follow the device unless the writer picked On or Off.
+  const [systemDark, setSystemDark] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    setSystemDark(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  const night = settings.theme === "on" || (settings.theme === "auto" && systemDark);
   const activeDate = writeDate ?? today;
 
   // Keep "today" current, so the page rolls over at the cutoff hour.
@@ -91,8 +102,8 @@ export default function Home() {
 
   // Night mode applies to the whole page.
   useEffect(() => {
-    document.documentElement.classList.toggle("night", phase === "app" && settings.night);
-  }, [settings.night, phase]);
+    document.documentElement.classList.toggle("night", phase === "app" ? night : systemDark);
+  }, [night, systemDark, phase]);
 
   // ---------- opening the journal ----------
   const openJournal = useCallback(async (u: User, key: CryptoKey) => {
@@ -439,14 +450,14 @@ export default function Home() {
           entries={entries}
           saveStatus={saveStatus}
           focusMode={settings.focus}
-          night={settings.night}
+          night={night}
           onChange={onType}
           onDate={(d) => { flushAll(); setWriteDate(d === today ? null : d); }}
           onSubmit={() => saveNow(activeDate)}
           onKeep={() => keep(activeDate)}
           closed={isClosed}
           onReopen={() => setOpened((o) => new Set(o).add(activeDate))}
-          onToggleNight={() => updateSettings({ ...settings, night: !settings.night })}
+          onToggleNight={() => updateSettings({ ...settings, theme: night ? "off" : "on" })}
           onFadeChange={setFade}
         />
       )}

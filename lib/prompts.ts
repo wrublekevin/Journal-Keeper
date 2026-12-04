@@ -39,6 +39,13 @@ export const PROMPTS: string[] = [
   "What are you still figuring out?",
 ];
 
+/** The same prompt all night, a different one each day. */
+export function promptForDate(date: string): number {
+  let h = 0;
+  for (const c of date) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h % PROMPTS.length;
+}
+
 export function nextPrompt(current: number): number {
   if (PROMPTS.length < 2) return 0;
   let n = current;

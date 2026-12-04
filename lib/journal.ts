@@ -7,13 +7,16 @@ import { openText, sealText, type KeyBundle } from "./crypto";
 
 export interface Settings {
   cutoffHour: number;
+  /** Legacy on/off switch; superseded by `theme`. */
   night: boolean;
+  /** "auto" follows the device's light/dark setting. */
+  theme: "auto" | "on" | "off";
   focus: boolean;
   /** Themes and Ask. When off, no journal text ever leaves the browser. */
   ai: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { cutoffHour: 4, night: false, focus: true, ai: true };
+export const DEFAULT_SETTINGS: Settings = { cutoffHour: 4, night: false, theme: "auto", focus: true, ai: true };
 
 const entryContext = (userId: string, date: string) => `entry|${userId}|${date}`;
 const summaryContext = (userId: string, key: string) => `summary|${userId}|${key}`;
@@ -44,7 +47,10 @@ export async function updateKeyBundle(userId: string, patch: Partial<KeyBundle>)
 export async function fetchSettings(userId: string): Promise<Settings> {
   const { data, error } = await supabase().from("profiles").select("settings").eq("user_id", userId).maybeSingle();
   if (error) throw error;
-  return { ...DEFAULT_SETTINGS, ...((data?.settings as Partial<Settings>) ?? {}) };
+  const stored = (data?.settings as Partial<Settings>) ?? {};
+  // Accounts from before "auto" existed keep whatever they had chosen.
+  const theme = stored.theme ?? (stored.night ? "on" : "auto");
+  return { ...DEFAULT_SETTINGS, ...stored, theme };
 }
 
 export async function saveSettings(userId: string, settings: Settings): Promise<void> {

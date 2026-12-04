@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { addDays, addYears, formatLong } from "@/lib/dates";
-import { PROMPTS, nextPrompt } from "@/lib/prompts";
+import { PROMPTS, nextPrompt, promptForDate } from "@/lib/prompts";
 import { ArrowRight, ChevronLeft, ChevronRight, CloseIcon } from "./icons";
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
@@ -136,7 +136,7 @@ export default function WriteView(p: Props) {
           className={`entry journal${leaving ? " leaving" : ""}`}
           readOnly={leaving}
           autoFocus
-          placeholder="Start writing…"
+          placeholder={promptIdx >= 0 ? "Start writing…" : PROMPTS[promptForDate(p.date)]}
           value={p.text}
           style={{ borderColor: border, boxShadow: ring }}
           onFocus={() => setFocused(true)}
@@ -152,7 +152,7 @@ export default function WriteView(p: Props) {
 
         <div className="bottombar">
           <div className="bottombar-left fade" style={{ opacity: leaving ? 0 : fade }}>
-            <button className="btn" onClick={() => setPromptIdx(nextPrompt(promptIdx))}>Prompt</button>
+            <button className="btn" onClick={() => setPromptIdx(nextPrompt(promptIdx < 0 ? promptForDate(p.date) : promptIdx))}>Prompt</button>
             <div className="label" style={{ letterSpacing: "0.16em" }} aria-live="polite">{status}</div>
           </div>
           <button
