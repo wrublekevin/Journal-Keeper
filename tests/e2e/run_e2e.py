@@ -106,7 +106,10 @@ with sync_playwright() as p:
     # 8. themes (mock model) — the invented quote must be filtered out
     page.get_by_role("button", name="Open menu").click()
     page.get_by_role("button", name="themes").click()
-    expect(page.get_by_text("Settling in")).to_be_visible(timeout=20000)
+    expect(page.get_by_role("heading", name="Settling in")).to_be_visible(timeout=20000)
+    expect(page.get_by_role("heading", name="What shifted")).to_be_visible()
+    expect(page.get_by_text("Sam (1)")).to_be_visible()  # counted on the server, invented name dropped
+    expect(page.get_by_text("Nobody Real")).to_have_count(0)
     expect(page.get_by_text("a line that was never written")).to_have_count(0)
     assert len(mock("/__tables")["summaries"]) == 1
     assert "Settling in" not in json.dumps(mock("/__tables")["summaries"]), "summary stored in plaintext!"

@@ -96,12 +96,15 @@ export async function saveEntry(userId: string, key: CryptoKey, date: string, te
   if (error) throw error;
 }
 
+/** A Themes reflection. Version 2 reads as one piece; older cached ones are rewritten. */
 export interface Summary {
-  threads: { title: string; summary: string; dates: string[] }[];
-  quotes: { text: string; date: string }[];
-  work: string;
-  connections: string;
-  throughlines: string;
+  v: 2;
+  overview: string;
+  threads: { title: string; body: string; quote: { text: string; date: string } | null; dates: string[] }[];
+  shifted: string;
+  people: { name: string; count: number }[];
+  compared: string;
+  comparedLabel: string;
 }
 
 export async function loadSummary(

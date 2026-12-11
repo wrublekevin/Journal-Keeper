@@ -221,3 +221,18 @@ blockquote { margin: 0; font-size: 21px; line-height: 1.45; font-style: italic; 
 @media (prefers-reduced-motion: reduce) {
   .menubtn.landed .landing-dot, .menubtn.landed svg, .months.drawing .dot { animation: none; }
 }
+
+/* ---------- themes, read as one piece ---------- */
+.themes { max-width: 720px; }
+.reflection { display: flex; flex-direction: column; gap: 36px; border-top: 1px solid var(--ink); padding-top: 28px; }
+.reading { margin: 0; text-transform: none; letter-spacing: 0.005em; font-size: 17px; line-height: 1.7; max-width: 62ch; color: #1d1d1d; }
+.reading.lead { font-size: 20px; line-height: 1.6; color: var(--ink); }
+.thread { display: flex; flex-direction: column; gap: 12px; }
+.thread-title { margin: 0; display: flex; align-items: baseline; gap: 14px; font-size: 13px; font-weight: 700; letter-spacing: 0.16em; }
+.thread-num { font-size: 13px; font-weight: 400; color: var(--muted); letter-spacing: 0.1em; }
+.inline-quote { margin: 4px 0 0; padding-left: 18px; border-left: 1px solid var(--ink); display: flex; flex-direction: column; gap: 4px; }
+.inline-quote blockquote { font-size: 19px; }
+.inline-quote figcaption .textlink { height: 28px; }
+.thread-dates { display: flex; flex-wrap: wrap; gap: 6px; }
+.people-line { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; border-top: 1px solid var(--rule); padding-top: 16px; }
+.stale { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }

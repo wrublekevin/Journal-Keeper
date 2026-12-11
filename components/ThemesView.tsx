@@ -55,10 +55,17 @@ export default function ThemesView({
       const { data } = await supabase().auth.getSession();
       const token = data.session?.access_token;
       if (!token) throw new Error("Your session expired. Lock and unlock to continue.");
+      // For calendar periods, give Claude last period's overview so it can say how this one differed.
+      let previous: { label: string; overview: string } | null = null;
+      if (period !== "two") {
+        const prevRange = periodRange(period, today, offset - 1);
+        const prevCached = await loadSummary(userId, dek, prevRange.key).catch(() => null);
+        if (prevCached?.summary?.v === 2 && prevCached.summary.overview) previous = { label: prevRange.label, overview: prevCached.summary.overview };
+      }
       const res = await fetch("/api/themes", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ label: range.label, entries: inRange }),
+        body: JSON.stringify({ label: range.label, entries: inRange, previous }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Couldn't write the summary.");
@@ -69,7 +76,7 @@ export default function ThemesView({
     } catch (e) {
       setState({ kind: "error", message: e instanceof Error ? e.message : "Couldn't write the summary." });
     }
-  }, [dek, inRange, range.key, range.label, userId]);
+  }, [dek, inRange, range.key, range.label, userId, period, today, offset]);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,7 +90,8 @@ export default function ThemesView({
       const hash = await fingerprint(JSON.stringify(inRange));
       const cached = await loadSummary(userId, dek, range.key).catch(() => null);
       if (cancelled) return;
-      if (cached) setState({ kind: "ready", summary: cached.summary, stale: cached.sourceHash !== hash });
+      // Summaries written in the old fragmented format get rewritten.
+      if (cached && cached.summary?.v === 2) setState({ kind: "ready", summary: cached.summary, stale: cached.sourceHash !== hash });
       else generate();
     })();
     return () => {
@@ -144,55 +152,54 @@ export default function ThemesView({
 
 function SummaryBody({ summary, stale, onRefresh, onOpen }: { summary: Summary; stale: boolean; onRefresh: () => void; onOpen: (d: string) => void }) {
   return (
-    <>
+    <article className="reflection">
       {stale && (
-        <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-          <span className="label">You&apos;ve written more since this summary.</span>
+        <div className="stale">
+          <span className="label">You&apos;ve written more since this was written.</span>
           <button className="btn btn-sm" onClick={onRefresh}>Refresh</button>
         </div>
       )}
-      {summary.threads.length > 0 && (
-        <section className="section first">
-          <div className="label">Main threads</div>
-          <div className="threads">
-            {summary.threads.map((t, i) => (
-              <div key={i} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <div className="exp" style={{ fontSize: 32 }}>{String(i + 1).padStart(2, "0")}</div>
-                <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: "0.14em" }}>{t.title}</div>
-                <div style={{ fontSize: 12, lineHeight: 1.7, color: "#333" }}>{t.summary}</div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {t.dates.map((d) => <button key={d} className="chip" onClick={() => onOpen(d)}>{formatShort(d)}</button>)}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-      {summary.quotes.length > 0 && (
-        <section className="section">
-          <div className="label">In your words</div>
-          {summary.quotes.map((q, i) => (
-            <div key={i} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <blockquote>“{q.text}”</blockquote>
-              <button className="textlink underline muted" style={{ alignSelf: "flex-start", height: 32 }} onClick={() => onOpen(q.date)}>{formatShort(q.date)} ›</button>
+
+      {summary.overview && <p className="reading lead">{summary.overview}</p>}
+
+      {summary.threads.map((t, i) => (
+        <section key={i} className="thread">
+          <h2 className="thread-title"><span className="exp thread-num">{String(i + 1).padStart(2, "0")}</span>{t.title}</h2>
+          <p className="reading">{t.body}</p>
+          {t.quote && (
+            <figure className="inline-quote">
+              <blockquote>“{t.quote.text}”</blockquote>
+              <figcaption><button className="textlink underline muted" onClick={() => onOpen(t.quote!.date)}>{formatShort(t.quote.date)} ›</button></figcaption>
+            </figure>
+          )}
+          {t.dates.length > 0 && (
+            <div className="thread-dates">
+              {t.dates.map((d) => <button key={d} className="chip" onClick={() => onOpen(d)}>{formatShort(d)}</button>)}
             </div>
-          ))}
+          )}
+        </section>
+      ))}
+
+      {summary.shifted && (
+        <section className="thread">
+          <h2 className="thread-title">What shifted</h2>
+          <p className="reading">{summary.shifted}</p>
         </section>
       )}
-      <div className="two section">
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div className="label">Work</div>
-          <div className="prose">{summary.work || "Work didn’t come up much."}</div>
+
+      {summary.compared && (
+        <section className="thread">
+          <h2 className="thread-title">Compared with {summary.comparedLabel}</h2>
+          <p className="reading">{summary.compared}</p>
+        </section>
+      )}
+
+      {summary.people.length > 0 && (
+        <div className="people-line">
+          <span className="label">People</span>
+          <span className="small">{summary.people.map((p) => `${p.name} (${p.count})`).join(" · ")}</span>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div className="label">Connections</div>
-          <div className="prose">{summary.connections || "No one stood out by name."}</div>
-        </div>
-      </div>
-      <section className="section">
-        <div className="label">Throughlines</div>
-        <div className="prose">{summary.throughlines}</div>
-      </section>
-    </>
+      )}
+    </article>
   );
 }

@@ -119,9 +119,10 @@ class H(BaseHTTPRequestHandler):
                        "quotes": [{"text": " ".join(hit[1].split()[:5]), "date": hit[0]}, {"text": "invented line", "date": hit[0]}], "outside_knowledge": "Used general knowledge of Stoicism to recognize the idea."}
                 return self.reply(200, {"id": "msg_test", "type": "message", "role": "assistant", "model": b["model"], "content": [{"type": "text", "text": json.dumps(ans)}], "stop_reason": "end_turn", "usage": {"input_tokens": 10, "output_tokens": 10}})
             words = " ".join(first[1].split()[:6])
-            summary = {"threads": [{"title": "Settling in", "summary": "You wrote about getting used to new routines.", "dates": [d for d, _ in dates[:3]]}],
-                       "quotes": [{"text": words, "date": first[0]}, {"text": "a line that was never written", "date": first[0]}],
-                       "work": "Work came up in passing.", "connections": "", "throughlines": "Entries got shorter toward the end."}
+            summary = {"overview": "These two weeks were about settling into new routines and finding your footing.",
+                       "threads": [{"title": "Settling in", "body": "You wrote about getting used to new routines and a new pace.", "quote": {"text": words, "date": first[0]}, "dates": [d for d, _ in dates[:3]]},
+                                   {"title": "Late nights", "body": "Sleep came up more than once.", "quote": {"text": "a line that was never written", "date": first[0]}, "dates": ["1999-01-01"]}],
+                       "shifted": "Entries got shorter toward the end.", "people": ["Sam", "Nobody Real"], "compared": ""}
             return self.reply(200, {"id": "msg_test", "type": "message", "role": "assistant", "model": b["model"],
                                     "content": [{"type": "text", "text": json.dumps(summary)}], "stop_reason": "end_turn",
                                     "usage": {"input_tokens": 10, "output_tokens": 10}})
