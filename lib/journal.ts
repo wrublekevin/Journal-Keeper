@@ -262,3 +262,43 @@ export async function storeReflection(userId: string, key: CryptoKey, date: stri
   await storeSealed(userId, key, `gist:${date}`, r);
   if (followup?.question) await storeSealed(userId, key, `followup:${followup.date}`, { question: followup.question, from: date });
 }
+
+// ---------- quotes library ----------
+// One encrypted row per day ("quotes:2026-12-18") holding that day's quotes.
+// "manual" quotes were added by hand and survive when an entry is re-read.
+
+export interface Quote {
+  id: string;
+  text: string;
+  source: string;
+  manual?: boolean;
+}
+
+export async function loadQuotes(userId: string, key: CryptoKey): Promise<Record<string, Quote[]>> {
+  const { data, error } = await supabase()
+    .from("summaries")
+    .select("period_key,ciphertext,iv")
+    .eq("user_id", userId)
+    .like("period_key", "quotes:%");
+  if (error) throw error;
+  const out: Record<string, Quote[]> = {};
+  for (const row of data ?? []) {
+    try {
+      const list = JSON.parse(await openText(key, row, summaryContext(userId, row.period_key))) as Quote[];
+      if (list.length) out[row.period_key.slice(7)] = list;
+    } catch {
+      /* skip */
+    }
+  }
+  return out;
+}
+
+export async function saveQuotes(userId: string, key: CryptoKey, date: string, list: Quote[]): Promise<void> {
+  const periodKey = `quotes:${date}`;
+  if (list.length === 0) {
+    const { error } = await supabase().from("summaries").delete().eq("user_id", userId).eq("period_key", periodKey);
+    if (error) throw error;
+    return;
+  }
+  await storeSealed(userId, key, periodKey, list);
+}

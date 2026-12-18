@@ -21,11 +21,12 @@ import { CalendarView, ReaderCard } from "@/components/CalendarView";
 import SearchView from "@/components/SearchView";
 import SettingsView from "@/components/SettingsView";
 import ThemesView from "@/components/ThemesView";
+import QuotesView from "@/components/QuotesView";
 import WriteView, { type SaveStatus } from "@/components/WriteView";
 import { CloseIcon, LockIcon, MenuIcon } from "@/components/icons";
 
 type Phase = "loading" | "config" | "signup" | "checkEmail" | "login" | "unlock" | "showRecovery" | "reset" | "app";
-type View = "write" | "calendar" | "search" | "themes" | "settings";
+type View = "write" | "calendar" | "search" | "quotes" | "themes" | "settings";
 
 const SAVE_DELAY_MS = 1200;
 
@@ -77,6 +78,9 @@ export default function Home() {
   const [reflections, setReflections] = useState<Record<string, J.Reflection>>({});
   const [followup, setFollowup] = useState<{ date: string; question: string } | null>(null);
   const [landed, setLanded] = useState(false);
+  const [quotes, setQuotes] = useState<Record<string, J.Quote[]>>({});
+  const quotesRef = useRef(quotes);
+  quotesRef.current = quotes;
   const [opened, setOpened] = useState<Set<string>>(new Set());
 
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -116,6 +120,7 @@ export default function Home() {
       ? await Promise.all([J.loadReflections(u.id, key).catch(() => ({})), J.loadFollowup(u.id, key, day).catch(() => null)])
       : [{}, null];
     setReflections(refl);
+    setQuotes(await J.loadQuotes(u.id, key).catch(() => ({})));
     setFollowup(fu ? { date: day, question: fu } : null);
     setUser(u);
     setDek(key);
@@ -440,13 +445,35 @@ export default function Home() {
         body: JSON.stringify({ date, text, recent }),
       });
       if (!res.ok) return;
-      const { reflection } = (await res.json()) as { reflection: { gist: string; people: string[]; followup: string } };
+      const { reflection } = (await res.json()) as {
+        reflection: { gist: string; people: string[]; followup: string; quotes: { text: string; source: string }[] };
+      };
       const next = addDays(date, 1);
       await J.storeReflection(user.id, dek, date, { gist: reflection.gist, people: reflection.people }, reflection.followup ? { date: next, question: reflection.followup } : null);
       setReflections((r) => ({ ...r, [date]: { gist: reflection.gist, people: reflection.people } }));
+
+      // Quotes found in the entry replace earlier automatic ones for that day;
+      // quotes added by hand are kept.
+      const manual = (quotesRef.current[date] ?? []).filter((q) => q.manual);
+      const found = (reflection.quotes ?? [])
+        .filter((q) => !manual.some((m) => m.text === q.text))
+        .map((q) => ({ id: crypto.randomUUID(), text: q.text, source: q.source }));
+      const prevAuto = (quotesRef.current[date] ?? []).filter((q) => !q.manual);
+      if (found.length || prevAuto.length) await setQuotesFor(date, [...manual, ...found]);
     } catch {
       /* the gist is a nicety; never get in the way */
     }
+  };
+
+  const setQuotesFor = async (date: string, list: J.Quote[]) => {
+    if (!user || !dek) return;
+    await J.saveQuotes(user.id, dek, date, list);
+    setQuotes((all) => {
+      const next = { ...all };
+      if (list.length) next[date] = list;
+      else delete next[date];
+      return next;
+    });
   };
 
   const keep = (date: string) => {
@@ -515,6 +542,16 @@ export default function Home() {
       {inApp && view === "search" && (
         <SearchView userId={user.id} dek={dek} entries={entries} aiEnabled={settings.ai} onOpen={setReader} onSettings={() => go("settings")} />
       )}
+      {inApp && view === "quotes" && (
+        <QuotesView
+          quotes={quotes}
+          today={today}
+          aiEnabled={settings.ai}
+          onOpen={setReader}
+          onAdd={(date, text, source) => setQuotesFor(date, [...(quotes[date] ?? []), { id: crypto.randomUUID(), text, source, manual: true }])}
+          onRemove={(date, id) => setQuotesFor(date, (quotes[date] ?? []).filter((q) => q.id !== id))}
+        />
+      )}
       {inApp && view === "themes" && <ThemesView userId={user.id} dek={dek} entries={entries} today={today} aiEnabled={settings.ai} onOpen={setReader} onSettings={() => go("settings")} />}
       {inApp && view === "settings" && (
         <SettingsView
@@ -546,7 +583,7 @@ export default function Home() {
           <button className="backdrop" aria-label="Close menu" onClick={() => setMenuOpen(false)} />
           <nav className="drawer" aria-label="Main">
             <button className="iconbtn" aria-label="Close menu" style={{ marginBottom: 28 }} onClick={() => setMenuOpen(false)}><CloseIcon size={16} /></button>
-            {(["write", "calendar", "search", "themes"] as View[]).map((v) => (
+            {(["write", "calendar", "search", "quotes", "themes"] as View[]).map((v) => (
               <button key={v} className="navitem" aria-current={view === v ? "page" : undefined} onClick={() => go(v)}>
                 {v === "write" ? "Today" : v}
               </button>

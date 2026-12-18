@@ -180,6 +180,23 @@ with sync_playwright() as p:
     page.get_by_role("button", name="calendar").click()
     expect(page.locator('button.dotbtn[title*="Mock gist"]')).to_have_count(1)
     shot(page, "14-calendar-gist")
+
+    # 10d. the quote in that entry landed in the quotes library; add and remove one by hand
+    page.get_by_role("button", name="Open menu").click()
+    page.get_by_role("button", name="quotes").click()
+    expect(page.get_by_text("— Test Source")).to_be_visible(timeout=10000)
+    expect(page.get_by_text("A quote that is not in the entry")).to_have_count(0)
+    page.get_by_role("button", name="Add a quote").click()
+    page.get_by_label("Quote", exact=True).fill("We suffer more often in imagination than in reality.")
+    page.get_by_label("From (optional)").fill("Seneca")
+    page.get_by_role("button", name="Save quote").click()
+    expect(page.get_by_text("— Seneca")).to_be_visible()
+    expect(page.get_by_text("2 quotes")).to_be_visible()
+    assert "imagination than in reality" not in json.dumps(mock("/__tables")), "quote stored in plaintext!"
+    shot(page, "15-quotes")
+    page.get_by_role("button", name=re.compile("Remove quote: We suffer")).click()
+    expect(page.get_by_text("— Seneca")).to_have_count(0)
+    expect(page.get_by_text("1 quote", exact=True)).to_be_visible()
     page.get_by_role("button", name="Open menu").click()
     page.get_by_role("button", name="Today", exact=True).click()
 

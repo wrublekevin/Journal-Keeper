@@ -108,7 +108,9 @@ class H(BaseHTTPRequestHandler):
             b = self.body()
             content = b["messages"][0]["content"]
             if "three small things" in str(b.get("system", "")):
-                refl = {"gist": "Mock gist: called Dad about the house.", "people": ["Dad", "Nobody Real"], "followup": "What did Dad say about the house?"}
+                ent = re.search(r'<entry date="[\d-]+">\n(.*?)\n</entry>', content, re.S).group(1)
+                refl = {"gist": "Mock gist: called Dad about the house.", "people": ["Dad", "Nobody Real"], "followup": "What did Dad say about the house?",
+                        "quotes": [{"text": " ".join(ent.split()[:5]), "source": "Test Source"}, {"text": "A quote that is not in the entry", "source": "Nobody"}]}
                 return self.reply(200, {"id": "msg_test", "type": "message", "role": "assistant", "model": b["model"], "content": [{"type": "text", "text": json.dumps(refl)}], "stop_reason": "end_turn", "usage": {"input_tokens": 10, "output_tokens": 10}})
             dates = re.findall(r'<entry date="([\d-]+)">\n(.*?)\n</entry>', content, re.S)
             first = dates[0]
